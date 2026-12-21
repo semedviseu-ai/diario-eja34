@@ -1,0 +1,16 @@
+{
+  "name": "Diário de Classe – EJA 3ª e 4ª etapa",
+  "short_name": "Diário EJA 3ª/4ª",
+  "description": "Diário de Classe da EJA 3ª e 4ª etapa do Ensino Fundamental – SEMED Viseu/PA",
+  "lang": "pt-BR",
+  "start_url": "./index.html#dia",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f7f1",
+  "theme_color": "#0b5d2a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
