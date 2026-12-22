@@ -459,7 +459,7 @@ table.e-res{flex:1;border-collapse:collapse;table-layout:fixed}
    do Monitoramento quando há internet.
    ===================================================================== */
 const CONFIG = {
-  VERSAO: '1.0.0',
+  VERSAO: '1.1.0',
   // URL /exec da central (Apps Script). Vazio = central ainda não ligada (modo teste).
   URL_CENTRAL: 'https://script.google.com/macros/s/AKfycbwWKGQA3d97Cjx8nGysDag8VgatVOI5wv9RW7K3mxKoeiEboEWoJEZEMzocmrs3el6V/exec',
   GRUPOS: ['3ª Etapa','4ª Etapa','3ª e 4ª Etapa'],
@@ -1565,5 +1565,68 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
 
 App.iniciar();
 </script>
+<script>
+/* ===== Alerta de recuperação por semestre (comum aos diários com notas) =====
+   Semestre = 1ª nota × 2 + 2ª nota × 3 (máximo 50). Abaixo de 25 pontos (média 5,0) = recuperação.
+   A nota da recuperação entra no lugar da menor nota (empate: a de peso 3) e só vale se aumentar. */
+const RecAl = {
+  MIN:25,
+  comps(t){ return [compDe(t)]; },
+  ativo(t,x,r){ const b=t.bim&&t.bim[r*2-1]; return !(x.sit && x.sitData && b && x.sitData<b.ini); },
+  pts(a,b,rv){ if(a==null||b==null) return null; const s=a*2+b*3; if(rv==null) return s; const c=a<b?rv*2+b*3:a*2+rv*3; return c>s?c:s; },
+  lista(t,r,todos){
+    const out=[], al=Regras.ordenados(t);
+    this.comps(t).forEach(c=>{ al.forEach(x=>{ if(!this.ativo(t,x,r)) return;
+      const a=Mapa.notaBim(t,x,c.k,r*2-1), b=Mapa.notaBim(t,x,c.k,r*2); if(a==null||b==null) return;
+      const p=a*2+b*3; if(p>=this.MIN-1e-9) return;
+      const rv=Mapa.rec(t,x,c.k,r), pr=rv==null?null:this.pts(a,b,rv), fin=pr==null?p:pr;
+      const st=rv==null?'pend':(fin>=this.MIN-1e-9?'ok':'abx'); if(!todos && st!=='pend') return;
+      let info='';
+      if(r===1){ const f=50-fin; info=`precisa de ${fmtNota(f)} pts no 2º semestre (média ${fmtNota(Math.round(f/5*10)/10)}) para fechar 5,0 no ano`; }
+      else { const p1=this.pts(Mapa.notaBim(t,x,c.k,1),Mapa.notaBim(t,x,c.k,2),Mapa.rec(t,x,c.k,1));
+        if(p1!=null){ const an=Math.round((p1+fin))/10; info=`média anual ${fmtNota(an)}${an<5?' — abaixo de 5,0':''}`; } }
+      out.push({c,x,a,b,p,rv,pr,st,info});
+    }); });
+    return out;
+  },
+  ST:{pend:['ama','aguarda recuperação'],ok:['','recuperou'],abx:['red','abaixo mesmo após a recuperação']},
+  todos:false,
+  card(t,r){
+    const l=this.lista(t,r,this.todos), np=l.filter(o=>o.st==='pend').length, bi=r===1?['1º','2º']:['3º','4º'];
+    let h=`<div class="card" style="border-left:5px solid #B26A00"><div class="linha"><h2 style="margin:0">Quem precisa da ${r}ª recuperação</h2><span class="esp"></span><span class="tag ${np?'ama':''}">${np} aguardando</span></div>
+      <p class="sub" style="margin:4px 0 8px">Pontos do ${r}º semestre = ${bi[0]} bim × 2 + ${bi[1]} bim × 3 (máximo 50). Abaixo de <b>25 pontos</b> (média 5,0) o estudante vai para a recuperação. Aparece quando os dois bimestres estão lançados.</p>
+      <label class="sub" style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" ${this.todos?'checked':''} onchange="RecAl.todos=this.checked;App.render()"> mostrar também quem já fez a recuperação</label>`;
+    if(!l.length) h+=`<p class="sub" style="margin:0">Nenhum estudante abaixo de 25 pontos${this.todos?'':' aguardando recuperação'} no ${r}º semestre.</p>`;
+    else h+=`<div class="tab-wrap"><table class="notas"><thead><tr><th class="nome">Estudante</th>${this.comps(t).length>1?'<th>Comp.</th>':''}<th>${bi[0]}</th><th>${bi[1]}</th><th>Pontos</th><th>Rec.</th><th>Depois</th></tr></thead><tbody>${l.map(o=>`<tr><td class="nome" title="${esc(o.x.nome)}">${pad(o.x.ord)} ${esc(o.x.nome)}<div class="sub" style="font-size:11px;white-space:normal"><span class="tag ${this.ST[o.st][0]}" style="font-size:10px">${this.ST[o.st][1]}</span> ${esc(o.info)}</div></td>${this.comps(t).length>1?`<td>${o.c.a}</td>`:''}<td>${fmtNota(o.a)}</td><td>${fmtNota(o.b)}</td><td class="tot baixo">${fmtNota(o.p)}</td><td>${fmtNota(o.rv)}</td><td class="tot">${fmtNota(o.pr)}</td></tr>`).join('')}</tbody></table></div>
+      <button class="btn bloco" style="margin-top:10px" onclick="RecAl.imprimir(${r})">Imprimir relação (uma folha por componente)</button>`;
+    return h+'</div>';
+  },
+  aviso(t){
+    const q=[1,2].map(r=>({r,l:this.lista(t,r,false)})).filter(o=>o.l.length); if(!q.length) return '';
+    return `<div class="aviso" style="border-left:5px solid #B26A00">📝 <b>Recuperação:</b> ${q.map(o=>`${new Set(o.l.map(z=>z.x.id)).size} estudante(s) abaixo de 25 pontos no ${o.r}º semestre <a href="#" onclick="App.modoNota='r${o.r}';App.render();return false">ver a relação</a>`).join(' · ')}.</div>`;
+  },
+  imprimir(r){
+    const t=DB.t, l=this.lista(t,r,this.todos); if(!l.length){ toast('Nada para imprimir.'); return; }
+    const bi=r===1?['1º BIM','2º BIM']:['3º BIM','4º BIM'], hoje=new Date().toLocaleDateString('pt-BR');
+    const st='border:.25mm solid #333;padding:1.2mm 1.5mm;font-size:9.5pt';
+    const pgs=this.comps(t).map(c=>{ const g=l.filter(o=>o.c.k===c.k); if(!g.length) return '';
+      const prof=(c.k==='EF'&&t.professorEF)?t.professorEF:t.professor;
+      return `<div class="pg" style="font-family:Arial,'Liberation Sans',sans-serif;padding:14mm 14mm 12mm">
+        <div style="text-align:center;font-weight:bold;font-size:11pt;line-height:1.5">SECRETARIA MUNICIPAL DE EDUCAÇÃO DE VISEU<br>${esc(t.escola||'')}</div>
+        <div style="text-align:center;font-weight:bold;font-size:13pt;margin:5mm 0 4mm">RELAÇÃO PARA A ${r}ª RECUPERAÇÃO DE ESTUDOS — ${r}º SEMESTRE / ${t.ano}</div>
+        <div style="font-size:10pt;line-height:1.7"><b>Turma:</b> ${esc([t.grupo,t.turma].filter(Boolean).join(' – '))} &nbsp; <b>Turno:</b> ${esc(t.turno||'')} &nbsp; <b>Componente curricular:</b> ${esc(c.n)}<br><b>Professor(a):</b> ${esc(prof||'')} &nbsp; <b>Emitido em:</b> ${hoje}</div>
+        <p style="font-size:9pt;margin:2mm 0 3mm">Estudantes com menos de 25 pontos (de 50) no semestre: ${bi[0].toLowerCase()} × 2 + ${bi[1].toLowerCase()} × 3. A nota da recuperação entra no lugar da menor nota e só vale se aumentar. Mínimo no ano: 5,0.</p>
+        <table style="width:100%;border-collapse:collapse"><thead><tr style="background:#e3efe3">${['Nº','ESTUDANTE',bi[0],bi[1],'PONTOS','NOTA DA RECUPERAÇÃO','PONTOS DEPOIS','OBSERVAÇÃO'].map(x=>`<th style="${st};font-size:8.5pt">${x}</th>`).join('')}</tr></thead><tbody>
+        ${g.map(o=>`<tr><td style="${st};text-align:center">${pad(o.x.ord)}</td><td style="${st}">${esc(o.x.nome)}</td><td style="${st};text-align:center">${fmtNota(o.a)}</td><td style="${st};text-align:center">${fmtNota(o.b)}</td><td style="${st};text-align:center;font-weight:bold">${fmtNota(o.p)}</td><td style="${st};text-align:center">${fmtNota(o.rv)}</td><td style="${st};text-align:center">${fmtNota(o.pr)}</td><td style="${st};font-size:8pt">${esc(o.info)}</td></tr>`).join('')}</tbody></table>
+        <div style="display:flex;gap:12mm;margin-top:22mm;font-size:9pt">${['Professor(a) do componente','Coordenação pedagógica','Direção'].map(x=>`<div style="flex:1;border-top:.3mm solid #000;text-align:center;padding-top:1mm">${x}</div>`).join('')}</div></div>`; }).join('');
+    $('#impressao').innerHTML=pgs; setTimeout(()=>window.print(),300);
+  }
+};
+(function(){ const vR=App.vRec, vN=App.vNotas;
+  App.vRec=function(t,r){ let c=''; try{ c=RecAl.card(t,r); }catch(e){ console.error(e); } return c+vR.apply(this,arguments); };
+  App.vNotas=function(t){ const h=vN.apply(this,arguments); let a=''; try{ if(!/^r[12]$/.test(this.modoNota||'')) a=RecAl.aviso(t); }catch(e){ console.error(e); } return a+h; };
+})();
+</script>
+
 </body>
 </html>

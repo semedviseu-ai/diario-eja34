@@ -1,6 +1,6 @@
 /* Service worker do Diário da EJA 3ª e 4ª etapa: guarda o app no aparelho para funcionar sem internet.
    Ao publicar uma versão nova, mude o número abaixo. */
-const VERSAO = 'diario-eja34-v1.0.0';
+const VERSAO = 'diario-eja34-v1.1.0';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
   // páginas fixas do diário impresso (hino, apresentação, orientações, objetivos)
   ...['capa','p02','p43','p44'].map(p => './paginas/' + p + '.svg')];
