@@ -459,7 +459,7 @@ table.e-res{flex:1;border-collapse:collapse;table-layout:fixed}
    do Monitoramento quando há internet.
    ===================================================================== */
 const CONFIG = {
-  VERSAO: '1.1.1',
+  VERSAO: '1.2.0',
   // URL /exec da central (Apps Script). Vazio = central ainda não ligada (modo teste).
   URL_CENTRAL: 'https://script.google.com/macros/s/AKfycbwWKGQA3d97Cjx8nGysDag8VgatVOI5wv9RW7K3mxKoeiEboEWoJEZEMzocmrs3el6V/exec',
   GRUPOS: ['3ª Etapa','4ª Etapa','3ª e 4ª Etapa'],
@@ -526,11 +526,28 @@ const Etapa = {
   }
 };
 
+/* ---------------- escola: INEP e direção, sem digitar ----------------
+   O INEP vem da lista abaixo (a mesma do Monitoramento); a central pode mandar uma correção e o nome do(a) diretor(a) (j.esc).
+   O que vem pronto fica travado, não vira lançamento do professor e aparece sem internet. */
+const INEPS = {"E M E F ANESIA DA COSTA CHAVES - KM 83":"15153533","E M E F ANTONIO JOSE DA SILVA - SETE BARRACAS":"15153681","E M E F ANTONIO SOUSA RODRIGUES - IG. DE PEDRA":"15153720","E M E F ARTUR RODRIGUES DE ARAUJO - B. GRANDE":"15540910","E M E F BENEDITO PADILHA DA SILVA - INAIQUARA":"15097579","E M E F DALGIZA SOUSA ATHAIDE - TABOQUINHA":"15097986","E M E F DEPUTADO LUCIO DUTRA VALE":"15098273","E M E F DONA AUREA LOPES - CANOAS DE BAIXO":"15576116","E M E F DONA MARGARIDA DOS SANTOS MONTEIRO":"15098249","E M E F DONA MARIA NUNES DA SILVA - IG AREIA":"15160726","E M E F DONA ROSA CAVALCANTE":"15099059","E M E F DR. ABEL CHAVES":"15097153","E M E F DR. ALVARO ADOLFO":"15097161","E M E F ELMIRO MANOEL DE CARVALHO - F REAL":"15097960","E M E F ENG. ALFREDO AMIN FERNANDES - BOCA DA CIBRASA":"15098958","E M E F FERNANDES BELO":"15558240","E M E F FERNANDO GUILHON":"15097935","E M E F FILODELSON SALES DE JESUS - SANTA MARIA DO MOCAMBO":"15138927","E M E F FILOMENA RAIOL":"15097196","E M E F FIRMO LIMA":"15099199","E M E F FRANCISCA DE DEUS - CARRAPATINHO":"15098966","E M E F FRANCISCA LOURENCO - TATAJUBA":"15099172","E M E F FRANCISCA NUNES - SUMAUMA":"15097889","E M E F FRANCISCO MESQUITA DOS SANTOS - PACU":"15097838","E M E F GENTIL PAULO RAIOL":"15153282","E M E F GEREMIAS PASTANA":"15098443","E M E F INES ROSA SIQUEIRA - SAO MIGUEL":"15098788","E M E F IRACEMA LIMA DO ROS DOS SANTOS - OUTEIRO":"15099148","E M E F ISABEL ROSA DOS SANTOS - SJ PIRIA":"15099032","E M E F JOAO ALVES DA CUNHA - V N MARIANA":"15098427","E M E F JOAO DAMASCENO FURTADO - B VERDE":"15098800","E M E F JOSE MARIA LIMA DA CONCEICAO - VILA VERDE":"15541509","E M E F JOSE PARENTE":"15097943","E M E F JOSIAS CAMELO DA SILVA":"15097994","E M E F LAURA MARIA DOS SANTOS - ACARA I":"15098710","E M E F LUCELINA DE FATIMA SANTOS - C ALEGRE":"15099091","E M E F LUCIANA DUTRA VALE":"15098486","E M E F MA ALDENORA SOARES DO NASCIMENTO - ANAJATEUA":"15097722","E M E F MANOEL DIAS DA SILVA - PIRATEUA":"15097609","E M E F MANOEL MESSIAS - STO ANTONIO GURUPI":"15542220","E M E F MARCOS S0USA DE OLIVEIRA - C. DE CIMA":"15530140","E M E F MARIA ALEXANDRINA SARAIVA - FAZENDINHA":"15576108","E M E F MARIA APARECIDA MENDES DE SOUZA":"15573664","E M E F MARIA DE NAZARE DOS REIS SANTOS - BOMBOM":"15576140","E M E F MARIA ZONEIDE PIMENTA SILVA - JUTAI":"15098834","E M E F MATILDE LIMA PEREIRA - P. ANINGAL":"15576191","E M E F MESTRE JOSE RIBEIRO - PIQUIATEUA":"15097498","E M E F PROF ELIAS DA SILVA RIBEIRO - BASILIA":"15530159","E M E F PROF MARIA LUCIA COSTA DA SILVA - ITA ACU":"15099202","E M E F PROF OLIMPIA CARVALHO - J GRANDE":"15098028","E M E F PROF. RUI DE OLIVEIRA ALVES - PIMENTA":"15097234","E M E F PROFA ANA MARIA FARIAS GUIMARAES - PC":"15153746","E M E F PROFA FRANCISCA MONTEIRO MIRANDA":"15527891","E M E F PROFª LUZIA DE SOUZA SILVA - S D DO PERITORO":"15153606","E M E F PROFA MARIA JOSE DO ROSARIO - JARAQUARA":"15177270","E M E F PROFA MARIA MADALENA CARDOSO MATOS":"15098737","E M E F PROFESSORA DIOMAR LIMA DO NASCIMENTO ALVES":"15169626","E M E F PROFESSORA MARIA ALBUQUERQUE LIMA":"15097765","E M E F RAIMUNDO SILVA CORREA":"15098508","E M E F RAIMUNDO SOARES DA SILVA - POEIRAO":"15153312","E M E F REUNIDA ACAITEUA":"15558266","E M E F RUFINO DO NASCIMENTO - TIMBOZAL":"15098524","E M E F SENHOR BENEDITO INACIO XAVIER - JACAMIM":"15153576","E M E F SENHOR JOSE ISAIAS DA SILVA FILHO - ITAMBA":"15099210","E M E F SENHOR MARCELO CORREA - FIRMIANA":"15099121","E M E F SILAS ALVES - CUMARU":"15544931","E M E F SR ABEL RIBEIRO DO NASCIMENTO - V NOVA":"15098087","E M E F SR BENEDITO DO ROSARIO - C BASILIA":"15097404","E M E F SR FIRMO LUIS DE ATAIDE - CAJUEIRO":"15140911","E M E F SR ZACARIAS RODRIGUES - LEVADA":"15099130","E M E F UMBELINO FERREIRA":"15098079","E M E F VALDEMAR OLIVEIRA BARROS":"15169600","E M E F VANDERLIZA RIBEIRO - SERINGA":"15098885","E M E F VEREADOR FRANCISCO GOMES DA SILVA":"15153487","E M E F VEREADOR JOAO FERNANDES RIBEIRO DOS SANTOS - BITEUA":"15097730","E M E I F PROF CELIA LUCIA CASTRO DE AMORIM - STA ROSA":"15097927","E M E I F PROF. JONAS CUNHA DE OLIVEIRA - S J GURUPI":"15098907","E M E F MARTINHO FERREIRA - PERITORO GRANDE":"15099270","E M E F PROF DORALICE DA SILVA RIBEIRO - POMBAL":"15097854","E M E F EDUARDO CASTRO MENDES - APEU":"15098702","E M E F OSVALDO SOUSA DO NASCIMENTO - FAVEIRO":"15097790","E M E F PROFESSORA ELZA MARTINS DIAS":"15097978","E M E F PROF JOVITA DOS SANTOS GATINHO - MIRIM":"15098010","E M E F MANOEL PEDRO SANTIAGO - BUCUQUARA":"15572439","E M E F SEBASTIAO QUADROS GOMES":"15098052","E M E F SR JANUARIO ANTONIO MOREIRA - CEDRAL":"15097668","E M E F ANESIO MACHADO - ITACUPIM":"15097366","E M E F EM JIBOIA":"15098362","E M E F FRANCISCO PAULO DA SILVA - EMAUS":"15534537","E M E F PROFA DARIA MARIA DAS GRACAS LIMA":"15097625","E M E F PROFESSORA INESILA OLIVEIRA SANTANA":"15169596","E M E I F SAGRADO CORACAO DE JESUS":"15098109","E M E I SANTA TEREZINHA":"15158179","E M E F AUGUSTO SOARES - STA TEREZINHA":"15097862","E M E F ANTONIO PESSOA BARROS":"15169618","E M E F DR. MARIANO ANTUNES":"15097137","E M E F ANIVALDO JUVENIL DO VALE":"15572463","E M E F MARIA RAIMUNDA SILVA OLIVEIRA":"15553701","E M E F THEMISTOCLES RAMOS BOGEA":"15098869","E M E F PEDRO CARNEIRO":"15558258","E M E F JOSE ALDO GONCALVES":"15160734","E M E F ANA DUTRA DE SOUZA VALE":"15558223","E M E F ROMULO MAIORANA":"15098044","EMEF ANTONIO PESSOA BARROS":"15169618","E M E F BENEDITO JOSE MOTA - PIQUIOIRA":"15099024","CRECHE MUNICIPAL HELENA AMIN FERNANDES":"15590720","CRECHE MUNICIPAL PROFA. MEUNICE SILVEIRA REIS":"15097714","E M E F EM COLONIA DO ACAIZAL":"15098346","E M E F ENG. ALFREDO AMIN - BOCA DA CIBRASA":"15098958","E M E F FILODELSON SALES DE JESUS -SANTA MARIA DO MOCAMBO":"15138927","E M E F I SANTA ANA":"15097102","E M E I CRECHE PIU PIU":"15098435","E M E I CRECHE PROFESSORA ELIANE FRANCINETH":"15173305","E M E I DIVINA PROVIDENCIA - FERNANDES BELO":"15097692","E M E I SAGRADO CORACAO DE JESUS":"15098109","E M E I TEREZINHA MARINA COSTA":"15553680","EMEI PROFESSORA MARIA PAIVA FERREIRA":"15553698","E M E F PE. JOSIMO MORAIS TAVARES - CUM. ITAPURITEUA":"15097773","E M E F PROF ANGELINA OLIV. REIS - TAPEREBATEUA":"15098001","E M E F VEREADOR JOAO FERNANDES RIBEIRO SANTOS BITEUA":"15097730","E M E I F PROF CELIA LUCIA C DE AMORIM - STA ROSA":"15097927","E M E I PROFESSORA RAIMUNDA SILVA OLIVEIRA":"15576183"};
+const EscolaOf = {
+  nome(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim(); },
+  preenche(t, j){
+    if(!t || t.modo!=='central') return;
+    if(j && j.esc) t.escCentral = {inep:String(j.esc.inep||''), diretor:String(j.esc.diretor||'')};
+    const c=t.escCentral||{}, velho=t.oficial||{}, novo={inep:c.inep||INEPS[this.nome(t.escola)]||'', diretor:c.diretor||''};
+    for(const k of ['inep','diretor']){ if(novo[k]) t[k]=novo[k]; else if(velho[k] && t[k]===velho[k]) t[k]=((t.snap||{})['h|'+k])||''; }
+    t.oficial = novo;
+  },
+  tem(t,k){ return t.modo==='central' && !!(t.oficial||{})[k]; }
+};
+
 const DB = {
   estado: { turmas:{}, atual:null },
   carregar(){
     try{ const t = localStorage.getItem(CONFIG.CHAVE); if(t) this.estado = JSON.parse(t); }catch(e){ console.warn(e); }
     if(!this.estado.turmas) this.estado = { turmas:{}, atual:null };
+    for(const t of Object.values(this.estado.turmas)) EscolaOf.preenche(t);
     // versões até 1.1: tudo o que já está no aparelho vira entrada antiga (não passa por cima de outro aparelho)
     for(const t of Object.values(this.estado.turmas)) if(t.modo==='central' && !t.snap){ Entradas.registrar(t, Date.parse(t.atualizado)||1); }
   },
@@ -625,7 +642,7 @@ const Entradas = {
     for(const d in t.cal.naoLetivos) if(t.cal.naoLetivos[d]) o['n|'+d]=t.cal.naoLetivos[d];
     for(const d in t.cal.extras) if(t.cal.extras[d]) o['e|'+d]='1';
     for(const a of t.alunos){ if(a.nasc) o[`a|${a.id}|nasc`]=a.nasc; if(a.entrada) o[`a|${a.id}|entrada`]=a.entrada; if(a.sitManual && a.sitData && !a.sitProf) o[`a|${a.id}|sitData`]=a.sitData; if(a.sitProf && a.sit && a.sitData) o[`s|${a.id}`]=a.sit+'|'+a.sitData; }
-    for(const c of ['inep','diretor','professor']) if(t[c]) o['h|'+c]=t[c];
+    for(const c of ['inep','diretor','professor']){ const v = EscolaOf.tem(t,c) ? (t.snap||{})['h|'+c] : t[c]; if(v) o['h|'+c]=v; }   // o que vem pronto da escola não é lançamento do professor
     return o;
   },
   registrar(t, ts){ // compara com a última fotografia e marca o que mudou
@@ -656,7 +673,7 @@ const Entradas = {
       case 'e': if(v) t.cal.extras[p[1]]=true; else delete t.cal.extras[p[1]]; break;
       case 's': { const a=t.alunos.find(x=>x.id===p[1]); if(a){ if(v){ const [sv,dv]=v.split('|'); a.sit=sv; a.sitData=dv; a.sitProf=true; } else if(a.sitProf){ a.sit=''; a.sitData=''; a.sitProf=false; } } break; }
       case 'a': { const a=t.alunos.find(x=>x.id===p[1]); if(a){ a[p[2]]=v; if(p[2]==='sitData') a.sitManual=!!v; } break; }
-      case 'h': t[p[1]]=v; break;
+      case 'h': if(!EscolaOf.tem(t,p[1])) t[p[1]]=v; break;
     }
   },
   aplicar(t, ent){ // o que veio da central (de outros aparelhos)
@@ -745,6 +762,7 @@ const Sync = {
     if((mudouAtual || App.rota==='turma') && !digitando && !$('#fundoModal')) App.render();
   },
   aplicarRede(t, j){ // calendário e bimestres definidos pela SEMED (aba DIARIO_CALENDARIO)
+    EscolaOf.preenche(t, j);
     if(j.cal){ if(j.cal.inicio) t.cal.inicio=j.cal.inicio; if(j.cal.fim) t.cal.fim=j.cal.fim; t.cal.naoLetivosRede = j.cal.naoLetivosRede || {}; }
     if(Array.isArray(j.bim) && j.bim.length===4) t.bim = j.bim;
   },
@@ -1143,15 +1161,15 @@ const App = {
     if(t.modo==='demo') h += `<div class="aviso">Esta é uma <b>turma de demonstração</b>, com nomes fictícios. Fique à vontade para testar tudo.</div>`;
     h += `<div class="card" id="sec-dados"><h2>Dados do diário</h2>
       <label class="campo"><span>Nome da escola</span><input type="text" value="${esc(t.escola)}" ${t.modo==='central'?'disabled':''} onchange="App.setT('escola',this.value)"></label>
-      <div class="grade2"><label class="campo"><span>INEP</span><input type="text" inputmode="numeric" value="${esc(t.inep)}" onchange="App.setT('inep',this.value)"></label>
+      <div class="grade2"><label class="campo"><span>INEP</span><input type="text" inputmode="numeric" value="${esc(t.inep)}" ${EscolaOf.tem(t,'inep')?'disabled':''} onchange="App.setT('inep',this.value)"></label>
       <label class="campo"><span>Ano letivo</span><input type="number" value="${t.ano}" disabled></label></div>
       <label class="campo"><span>Componente curricular</span><input type="text" value="${esc(nomeComp(t))}" disabled></label>
       <label class="campo"><span>Professor(a) de ${esc(nomeComp(t))}</span><input type="text" value="${esc(t.professor)}" onchange="App.setT('professor',this.value)"></label>
-      <label class="campo"><span>Diretor(a)</span><input type="text" value="${esc(t.diretor)}" onchange="App.setT('diretor',this.value)"></label>
+      <label class="campo"><span>Diretor(a)</span><input type="text" value="${esc(t.diretor)}" ${EscolaOf.tem(t,'diretor')?'disabled':''} onchange="App.setT('diretor',this.value)"></label>
       <div class="grade2"><label class="campo"><span>Etapa de estudo</span><select ${t.modo==='central'?'disabled':''} onchange="App.setT('grupo',this.value)"><option value=""></option>${[...new Set([...CONFIG.GRUPOS, t.grupo].filter(Boolean))].map(g=>`<option ${g===t.grupo?'selected':''}>${g}</option>`).join('')}</select></label>
       <label class="campo"><span>Turma</span><input type="text" value="${esc(t.turma)}" ${t.modo==='central'?'disabled':''} onchange="App.setT('turma',this.value)"></label></div>
       <label class="campo"><span>Turno</span><select ${t.modo==='central'?'disabled':''} onchange="App.setT('turno',this.value)"><option value=""></option>${CONFIG.TURNOS.map(g=>`<option ${g===t.turno?'selected':''}>${g}</option>`).join('')}</select></label>
-      ${t.modo==='central'?'<p class="sub" style="font-size:12px;margin:0">Escola, ano de estudo, turma, turno e estudantes vêm do monitoramento (só o gestor altera). INEP e professor(a) você completa aqui.</p>':''}</div>`;
+      ${t.modo==='central'?'<p class="sub" style="font-size:12px;margin:0">Escola, ano de estudo, turma, turno e estudantes vêm do monitoramento (só o gestor altera), e também o INEP e o(a) diretor(a), quando cadastrados. O que estiver aberto você completa aqui.</p>':''}</div>`;
     h += `<div class="card" id="sec-criancas"><div class="linha"><h2 style="margin:0">Estudantes (${al.length})</h2><span class="esp"></span>${t.modo==='central'?'':'<button class="btn peq pri" onclick="App.modalAluno()">+ Adicionar</button>'}</div>
       ${t.modo==='central'?'<p class="sub" style="font-size:12px;margin:6px 0 0">A lista vem do monitoramento. Para incluir, transferir ou corrigir o nome de um estudante, fale com a gestão da escola.</p>':''}
       <ul class="itens">${al.map(x=>`<li><span class="ord" style="width:24px;font-weight:700;color:var(--suave)">${pad(x.ord)}</span><div class="esp"><b style="font-weight:600">${esc(x.nome)}</b><br><small class="sub">${x.ano?x.ano+'º ano · ':''}${x.nasc?fmtBR(x.nasc):'sem data de nascimento'}${x.sit?` · <span class="tag ${x.sit==='T'?'ama':'red'}">${SIT[x.sit]} ${fmtBR(x.sitData)}</span>`:''}</small></div><button class="btn peq" onclick="App.modalAluno('${x.id}')">Editar</button></li>`).join('')}</ul>

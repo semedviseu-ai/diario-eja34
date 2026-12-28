@@ -20,3 +20,4 @@ Arquivos: index.html, sw.js, manifest.webmanifest, LEIA-ME.md, paginas/ (capa, p
 ## Versões
 - 1.0.0: primeira versão.
 - 1.1.1: proteção contra clique repetido (o botão fica travado até a central responder; pedido igual não vai duas vezes; prazo máximo de 3 minutos). Não desfazer.
+- 1.2.0: o INEP da escola já vem preenchido (lista `INEPS`, a mesma do Monitoramento) e o(a) diretor(a) vem da central (arquivo EscolaDiario.gs do Apps Script). O que vem pronto fica travado. Não desfazer.
