@@ -19,3 +19,4 @@ Arquivos: index.html, sw.js, manifest.webmanifest, LEIA-ME.md, paginas/ (capa, p
 
 ## Versões
 - 1.0.0: primeira versão.
+- 1.1.1: proteção contra clique repetido (o botão fica travado até a central responder; pedido igual não vai duas vezes; prazo máximo de 3 minutos). Não desfazer.

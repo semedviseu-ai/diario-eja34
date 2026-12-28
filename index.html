@@ -459,7 +459,7 @@ table.e-res{flex:1;border-collapse:collapse;table-layout:fixed}
    do Monitoramento quando há internet.
    ===================================================================== */
 const CONFIG = {
-  VERSAO: '1.1.0',
+  VERSAO: '1.1.1',
   // URL /exec da central (Apps Script). Vazio = central ainda não ligada (modo teste).
   URL_CENTRAL: 'https://script.google.com/macros/s/AKfycbwWKGQA3d97Cjx8nGysDag8VgatVOI5wv9RW7K3mxKoeiEboEWoJEZEMzocmrs3el6V/exec',
   GRUPOS: ['3ª Etapa','4ª Etapa','3ª e 4ª Etapa'],
@@ -1562,6 +1562,46 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
     const tinha=!!navigator.serviceWorker.controller; let rec=false; navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(rec||!tinha) return; rec=true; location.reload(); });   // 1º acesso: não recarrega (perdia o código do link)
   }).catch(e=>console.warn('SW', e));
 }
+
+/* ---------------- proteção contra clique repetido ----------------
+   1) pedido igual ainda em andamento não vai de novo à central; 2) o botão que pediu fica travado até a resposta;
+   3) clique duplo rápido (menos de 0,4 s) em botão vale por um; 4) pedido sem resposta é solto em 3 minutos. */
+(function(){
+  const ANDA={}, RAP=400, PRAZO=180000; let CUR=null, ULT=null;
+  const solta=b=>{ const n=(+b.dataset.ocup||1)-1; if(n>0) b.dataset.ocup=n; else { delete b.dataset.ocup; b.removeAttribute('aria-busy'); } };
+  const prende=b=>{ b.dataset.ocup=(+b.dataset.ocup||0)+1; b.setAttribute('aria-busy','true'); };
+  const vez=b=>{ CUR=b; setTimeout(()=>{ if(CUR===b) CUR=null; },0); };
+  const envia=Sync.chamar;
+  Sync.chamar=function(o){
+    const b=CUR, k=JSON.stringify(o); let q;
+    if(ANDA[k]) q=ANDA[k].then(j=>JSON.parse(JSON.stringify(j)));
+    else {
+      let tm; const prazo=new Promise((_,x)=>{ tm=setTimeout(()=>{ const e=new Error('A central demorou demais para responder. Tente de novo.'); e.rede=1; x(e); },PRAZO); });
+      q=ANDA[k]=Promise.race([envia.call(Sync,o),prazo]);
+      const fim=()=>{ clearTimeout(tm); delete ANDA[k]; }; q.then(fim,fim);
+    }
+    if(!b) return q;
+    prende(b); const sai=()=>{ vez(b); setTimeout(()=>solta(b),0); };
+    return q.then(j=>{ sai(); return j; }, e=>{ sai(); throw e; });
+  };
+  const manda=Sync.enviar;
+  Sync.enviar=function(manual){ if(manual && this.rodando){ toast('Já está sincronizando. Aguarde terminar.'); return; } return manda.apply(this,arguments); };
+  const barra=ev=>{ ev.preventDefault(); ev.stopImmediatePropagation(); };
+  const passo=b=>b.hasAttribute('data-rep')||/^[‹›<>◀▶+−–-]+$|^[‹◀←]|[›▶→]$|^(anterior|próxim)/i.test(b.textContent.trim());
+  addEventListener('click',ev=>{
+    const b=ev.target&&ev.target.closest&&ev.target.closest('button.btn'); CUR=null; if(!b){ ULT=null; return; }
+    if(b.dataset.ocup && !/parar|cancelar|fechar/i.test(b.textContent)){ barra(ev); toast('Pedido já enviado. Aguarde a resposta da central.'); return; }
+    if(ev.isTrusted){
+      const u=ULT, perto=u&&Math.abs(ev.clientX-u.x)<10&&Math.abs(ev.clientY-u.y)<10;
+      if(u && ev.timeStamp-u.t<RAP && !passo(b) && (b===u.b||perto)){ barra(ev); return; }
+      ULT={b,x:ev.clientX,y:ev.clientY,t:ev.timeStamp};
+    }
+    vez(b);
+  },true);
+  addEventListener('input',()=>{ ULT=null; },true);   // digitou entre um clique e outro: não é clique duplo
+  addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&ev.repeat&&/^(INPUT|BUTTON|SELECT)$/.test(ev.target.tagName)) barra(ev); },true);
+  const st=document.createElement('style'); st.textContent='button[data-ocup]{opacity:.6;cursor:progress}'; document.head.appendChild(st);
+})();
 
 App.iniciar();
 </script>
