@@ -471,7 +471,7 @@ table.e-res{flex:1;border-collapse:collapse;table-layout:fixed}
    do Monitoramento quando há internet.
    ===================================================================== */
 const CONFIG = {
-  VERSAO: '1.3.0',
+  VERSAO: '1.4.0',
   // URL /exec da central (Apps Script). Vazio = central ainda não ligada (modo teste).
   URL_CENTRAL: 'https://script.google.com/macros/s/AKfycbwWKGQA3d97Cjx8nGysDag8VgatVOI5wv9RW7K3mxKoeiEboEWoJEZEMzocmrs3el6V/exec',
   GRUPOS: ['3ª Etapa','4ª Etapa','3ª e 4ª Etapa'],
@@ -554,18 +554,73 @@ const EscolaOf = {
   tem(t,k){ return t.modo==='central' && !!(t.oficial||{})[k]; }
 };
 
+/* ---------------- relógio ----------------
+   Aparelho com data ou hora errada perdia lançamentos: em cada informação vale a mais recente. A central manda a hora certa
+   em toda resposta, e o diário se acerta por ela (a diferença fica guardada e serve a todos os sistemas deste aparelho). */
+const Relogio = {
+  dif:0, avisou:false,
+  carregar(){
+    try{ const o=JSON.parse(localStorage.getItem('semed_relogio')||'null'); if(!o) return; const eu=Date.now();
+      // acertaram o relógio do aparelho depois da última conferência: a diferença antiga não vale mais
+      this.dif = (eu>=o.visto && eu<o.visto+30*864e5 && !(eu+o.dif>=o.visto && eu+o.dif<o.visto+30*864e5)) || eu+o.dif<o.visto-3e5 ? 0 : +o.dif||0;
+    }catch(e){}
+  },
+  agora(){ return Date.now()+this.dif; },
+  acertar(hora, saiu){ // hora da central; "saiu" = quando o pedido foi feito, para descontar a demora
+    if(!(hora>1.7e12)) return; const eu=Date.now(), d=hora-(saiu+eu)/2; this.dif = Math.abs(d)<=Math.max(60000,(eu-saiu)/2) ? 0 : Math.round(d);
+    try{ if(this.dif) localStorage.setItem('semed_relogio',JSON.stringify({dif:this.dif,visto:hora})); else localStorage.removeItem('semed_relogio'); }catch(e){}
+    if(Math.abs(this.dif)>6e5 && !this.avisou){ this.avisou=true; toast('A data ou a hora deste aparelho está errada: aqui são '+new Date(eu).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'. Acerte nas configurações e confira o dia antes de fazer a chamada.', 12000); }
+  }
+};
+Relogio.carregar();
+
 const DB = {
   estado: { turmas:{}, atual:null },
   carregar(){
-    try{ const t = localStorage.getItem(CONFIG.CHAVE); if(t) this.estado = JSON.parse(t); }catch(e){ console.warn(e); }
+    try{ const t = localStorage.getItem(CONFIG.CHAVE); if(t){ this.estado = JSON.parse(t); for(const x of Object.values(this.estado.turmas||{})) this.abrir(x); } }catch(e){ console.warn(e); }
     if(!this.estado.turmas) this.estado = { turmas:{}, atual:null };
     for(const t of Object.values(this.estado.turmas)) EscolaOf.preenche(t);
     // versões até 1.1: tudo o que já está no aparelho vira entrada antiga (não passa por cima de outro aparelho)
     for(const t of Object.values(this.estado.turmas)) if(t.modo==='central' && !t.snap){ Entradas.registrar(t, Date.parse(t.atualizado)||1); }
   },
   salvar(){
-    try{ localStorage.setItem(CONFIG.CHAVE, JSON.stringify(this.estado)); }
+    try{ const o={...this.estado, turmas:{}}; for(const c in this.estado.turmas) o.turmas[c]=this.fechar(this.estado.turmas[c]); localStorage.setItem(CONFIG.CHAVE, JSON.stringify(o)); }
     catch(e){ toast('Não foi possível salvar no aparelho. Faça um backup agora.'); console.error(e); }
+  },
+  /* no aparelho fica só uma cópia de cada lançamento (o navegador guarda perto de 5 MB para TODOS os sistemas da SEMED juntos).
+     A "fotografia" (snap) é refeita ao abrir; vai guardado só o que ela tiver de diferente, e a hora só do que falta enviar. */
+  fechar(t){
+    if(t.modo!=='central' || !t.snap) return t;
+    const {snap, ts, _env, ...r} = t, base = Entradas.achatar({...t, snap:null}), d = {};
+    for(const k in snap) if(base[k]!==snap[k]) d[k]=snap[k];
+    for(const k in base) if(!(k in snap)) d[k]=null;
+    r.snapD=d; r.ts={}; for(const k in (t.sujo||{})) if(ts && ts[k]) r.ts[k]=ts[k];
+    return r;
+  },
+  abrir(t){
+    if(!t || !t.snapD) return t;
+    const d=t.snapD; delete t.snapD; t.snap=null; const o=Entradas.achatar(t);
+    for(const k in d){ if(d[k]===null) delete o[k]; else o[k]=d[k]; }
+    t.snap=o; return t;
+  },
+  /* outra janela do mesmo diário gravou (link do WhatsApp aberto com o aplicativo aberto): junta, para uma não apagar o que a outra fez */
+  juntar(novo){
+    let n=0;
+    for(const c in (novo.turmas||{})){
+      const x=this.abrir(novo.turmas[c]), a=this.estado.turmas[c];
+      if(!a){ this.estado.turmas[c]=x; n++; continue; }
+      if(a.modo!=='central' || x.modo!=='central'){ if(String(x.atualizado||'')>String(a.atualizado||'')){ this.estado.turmas[c]=x; n++; } continue; }
+      a.snap=a.snap||{}; a.ts=a.ts||{}; a.sujo=a.sujo||{}; const ex=x.snap||{}, xs=x.sujo||{}, frente=(x.sync.seq||0)>(a.sync.seq||0);
+      for(const al of x.alunos||[]) if(!a.alunos.some(z=>z.id===al.id)) a.alunos.push(al);
+      for(const k of new Set([...Object.keys(ex), ...Object.keys(a.snap), ...Object.keys(xs)])){
+        const pega = xs[k] ? (!a.sujo[k] || ((x.ts||{})[k]||0)>(a.ts[k]||0)) : (!a.sujo[k] && frente);
+        if(!pega) continue; const v=ex[k]||'';
+        if((a.snap[k]||'')!==v){ Entradas.definir(a,k,v); if(v) a.snap[k]=v; else delete a.snap[k]; n++; }
+        if(xs[k]){ a.sujo[k]=1; a.ts[k]=(x.ts||{})[k]||Relogio.agora(); }
+      }
+      if(frente) a.sync.seq=x.sync.seq;
+    }
+    return n;
   },
   get t(){ return this.estado.turmas[this.estado.atual] || null; },
   mudou(){ const t=this.t; if(!t) return; Entradas.registrar(t); t.sync.pend = t.modo==='central' ? Entradas.pendentes(t)>0 : true; t.atualizado = new Date().toISOString(); this.salvar(); Sync.chip(); if(t.modo==='central') Sync.agendar(); }
@@ -659,7 +714,7 @@ const Entradas = {
   },
   registrar(t, ts){ // compara com a última fotografia e marca o que mudou
     if(t.modo!=='central') return;
-    const novo=this.achatar(t), velho=t.snap||{}; t.ts=t.ts||{}; t.sujo=t.sujo||{}; ts=ts||Date.now();
+    const novo=this.achatar(t), velho=t.snap||{}; t.ts=t.ts||{}; t.sujo=t.sujo||{}; ts=ts||Relogio.agora();
     for(const k in novo) if(velho[k]!==novo[k]){ t.ts[k]=ts; t.sujo[k]=1; }
     for(const k in velho) if(!(k in novo)){ t.ts[k]=ts; t.sujo[k]=1; }
     t.snap=novo;
@@ -720,12 +775,17 @@ const Sync = {
   },
   async chamar(corpo){
     // text/plain evita a pré-verificação CORS do Apps Script
-    const r = await fetch(CONFIG.URL_CENTRAL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(corpo), redirect:'follow' });
-    const j = await r.json(); if(!j.ok) throw new Error(j.erro || 'Erro na central'); return j;
+    const saiu=Date.now(); let r, tx, j;
+    try{ r = await fetch(CONFIG.URL_CENTRAL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(corpo), redirect:'follow' }); tx = await r.text(); }
+    catch(e){ const x=new Error('Sem conexão com a central. Os dados ficam guardados no aparelho.'); x.rede=1; throw x; }
+    try{ j = JSON.parse(tx); }catch(e){ const x=new Error('A central está ocupada. O diário tenta de novo sozinho; nada se perde.'); x.rede=1; throw x; }   // o Google devolveu uma página no lugar dos dados
+    Relogio.acertar(j.agora, saiu);
+    if(!j.ok){ const x=new Error(/lock|bloqueio|tempo limite|simult/i.test(j.erro||'') ? 'A central está ocupada. O diário tenta de novo sozinho; nada se perde.' : j.erro||'Erro na central'); throw x; }
+    return j;
   },
   async sincronizarTurma(t, completo){
     const enviados={};
-    for(const k in (t.sujo||{})) enviados[k]=[(t.snap||{})[k]||'', t.ts[k]||Date.now()];
+    for(const k in (t.sujo||{})) enviados[k]=[(t.snap||{})[k]||'', t.ts[k]||(t.ts[k]=Relogio.agora())];
     const j = await this.chamar({ acao:'sincronizarEJA34', versaoApp:CONFIG.VERSAO, codigo:t.codigo, desde:t.sync.seq||0, completo:!!completo,
       entries:enviados, professor:(t.papel==='ef'?(t.professorEF||'Ed. Física'):t.professor), calApp:{inicio:t.cal.inicio, fim:t.cal.fim, bim:t.bim} });
     for(const k in enviados) if(t.ts[k]===enviados[k][1]) delete t.sujo[k];   // o que mudou de novo durante o envio vai na próxima
@@ -749,7 +809,7 @@ const Sync = {
     let mudouAtual=false; const falhas=[];
     // todas as turmas do aparelho numa chamada só
     const itens = lista.map(t=>{
-      const enviados={}; for(const k in (t.sujo||{})) enviados[k]=[(t.snap||{})[k]||'', t.ts[k]||Date.now()];
+      const enviados={}; for(const k in (t.sujo||{})) enviados[k]=[(t.snap||{})[k]||'', t.ts[k]||(t.ts[k]=Relogio.agora())];
       t._env = enviados;
       return { codigo:t.codigo, desde:t.sync.seq||0, completo: !!manual || !this.completos.has(t.codigo), entries:enviados, professor:(t.papel==='ef'?(t.professorEF||'Ed. Física'):t.professor), calApp:{inicio:t.cal.inicio, fim:t.cal.fim, bim:t.bim}, ...(t.alunosPend&&t.alunosPend.length?{novosAlunos:t.alunosPend, completo:true}:{}) };
     });
@@ -768,6 +828,7 @@ const Sync = {
       });
     }catch(e){ lista.forEach(t=>{ delete t._env; t.sync.erro=String(e.message||e); }); falhas.push(String(e.message||e)); }
     DB.salvar(); this.rodando=false; this.chip();
+    this.fal = falhas.length ? (this.fal||0)+1 : 0; if(this.fal && this.fal<=6 && lista.some(t=>Entradas.pendentes(t))) this.agendar();   // não foi: tenta de novo em 1 a 2 minutos
     if(manual) toast(falhas.length? 'Falha ao sincronizar — '+falhas.join(' | ') : (lista.length>1? `${lista.length} turmas sincronizadas com o monitoramento.` : 'Dados enviados ao monitoramento.'));
     // atualiza a tela, mas nunca enquanto o professor está digitando
     const foco=document.activeElement; const digitando = foco && /^(TEXTAREA|INPUT|SELECT)$/.test(foco.tagName);
@@ -820,6 +881,8 @@ const App = {
     window.addEventListener('offline', ()=>Sync.chip());
     window.addEventListener('hashchange', ()=>{ const r=location.hash.slice(1); if(r && r!==this.rota){ this.rota=r; this.render(); } });
     try{ navigator.storage?.persist?.(); }catch(e){}
+    window.addEventListener('storage', e=>{ if(e.key!==CONFIG.CHAVE || !e.newValue) return; let o; try{ o=JSON.parse(e.newValue); }catch(x){ return; }
+      const n=DB.juntar(o), f=document.activeElement; Sync.chip(); if(n && !(f && /^(TEXTAREA|INPUT|SELECT)$/.test(f.tagName)) && !$('#fundoModal')) this.render(); });
     let lk = location.hash.match(/^#(?:entrar|abrir)=([A-Za-z0-9-]+)/);
     // o código do link fica guardado até a entrada terminar (se a página recarregar no meio, continua)
     if(lk){ try{ sessionStorage.setItem('entrarPend', lk[1]); }catch(e){} }
@@ -1562,7 +1625,7 @@ const Demo = {
 /* ---------------- modal / toast ---------------- */
 function modal(html){ fecharModal(); const f=document.createElement('div'); f.className='fundo-modal'; f.id='fundoModal'; f.innerHTML=`<div class="modal">${html}</div>`; f.onclick=e=>{ if(e.target===f) fecharModal(); }; document.body.appendChild(f); setTimeout(()=>f.querySelector('input')?.focus(),50); }
 function fecharModal(){ $('#fundoModal')?.remove(); }
-let toastT; function toast(m){ let el=$('#toast'); if(!el){ el=document.createElement('div'); el.id='toast'; el.className='toast'; document.body.appendChild(el); } el.textContent=m; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none', 3500); }
+let toastT; function toast(m,ms){ let el=$('#toast'); if(!el){ el=document.createElement('div'); el.id='toast'; el.className='toast'; document.body.appendChild(el); } el.textContent=m; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none', ms||3500); }
 
 /* ---------------- instalar como aplicativo (computador e celular) ---------------- */
 const Instalar = {
