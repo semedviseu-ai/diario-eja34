@@ -441,6 +441,29 @@ table.e-res{flex:1;border-collapse:collapse;table-layout:fixed}
 .e-res td.o{color:var(--ct);font-weight:bold;font-size:8pt}
 .e-res td.r{font-weight:bold}
 .e-res.rec td,.e-res.rec th{background:#eef6e9}
+/* frequência no celular: o mês inteiro cabe na largura da tela, sem rolar para o lado */
+.fm,.so-cel{display:none}
+@media (max-width:700px){
+  .seg{flex-wrap:wrap;overflow:visible}
+  .so-pc{display:none!important}.fm{display:block}
+  .seg.meses{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;overflow:visible}.seg.meses button{padding:9px 0;text-align:center}
+  .fm .dias,.fm .tira{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px}
+  .fm .dias{position:sticky;z-index:3;background:#fff;padding:7px 0 5px;border-bottom:1.5px solid var(--linha)}
+  .fm .dias button{border:0;background:none;padding:6px 0;font-size:10.5px;font-weight:700;text-align:center;color:var(--verde-esc);min-width:0}
+  .fm .al{display:block;width:100%;border:0;border-bottom:1px solid var(--linha);background:none;padding:8px 0 9px;text-align:left;color:inherit}
+  .fm .al>span{display:flex;gap:8px;align-items:baseline;margin-bottom:5px;font-size:13.5px}
+  .fm .al>.tira{display:grid;gap:2px;align-items:stretch;margin:0}
+  .fm .al b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .fm .al small{font-size:12.5px;color:var(--suave);white-space:nowrap}.fm .al small.baixo{color:var(--aus);font-weight:700}
+  .fm .tira i{height:20px;border-radius:3px;border:1px solid #d5dbd1;font:800 10px/18px system-ui,sans-serif;text-align:center;overflow:hidden;color:#fff}
+  .fm .s2{margin-left:2px}
+  table.bimf .pp{display:none}.so-cel{display:table-cell}table.bimf .nome{min-width:118px!important;max-width:118px!important}
+}
+@media (max-width:350px){table.bimf .nome{min-width:78px!important;max-width:78px!important;padding:0 4px!important}table.bimf .tot{min-width:20px!important}}
+.fq-P{background:#bfe0c4!important;border-color:#a3cfaa!important}.fq-A{background:var(--aus)!important;border-color:var(--aus)!important}.fq-J{background:#b7791f!important;border-color:#b7791f!important}.fq-M{background:#fbd5d0!important;border-color:var(--aus)!important;color:#8f1a12!important}.fq-X{background:#eceeea!important}
+.cal{display:grid;gap:6px;margin:10px 0 14px}.cal small{text-align:center;font-weight:700;color:var(--suave)}
+.cal button,.cal i{min-height:50px;border:1px solid var(--linha);border-radius:10px;background:#fff;font-style:normal;color:var(--verde-esc);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;font-size:13px;padding:0}
+.cal button b{font-size:13px}.cal .fq-A,.cal .fq-J{color:#fff!important}.cal i{color:#9aa39a;background:#f3f4f1;border-color:transparent}
 </style>
 </head>
 <body>
@@ -471,7 +494,7 @@ table.e-res{flex:1;border-collapse:collapse;table-layout:fixed}
    do Monitoramento quando há internet.
    ===================================================================== */
 const CONFIG = {
-  VERSAO: '1.4.0',
+  VERSAO: '1.5.0',
   // URL /exec da central (Apps Script). Vazio = central ainda não ligada (modo teste).
   URL_CENTRAL: 'https://script.google.com/macros/s/AKfycbwWKGQA3d97Cjx8nGysDag8VgatVOI5wv9RW7K3mxKoeiEboEWoJEZEMzocmrs3el6V/exec',
   GRUPOS: ['3ª Etapa','4ª Etapa','3ª e 4ª Etapa'],
@@ -829,7 +852,7 @@ const Sync = {
     }catch(e){ lista.forEach(t=>{ delete t._env; t.sync.erro=String(e.message||e); }); falhas.push(String(e.message||e)); }
     DB.salvar(); this.rodando=false; this.chip();
     this.fal = falhas.length ? (this.fal||0)+1 : 0; if(this.fal && this.fal<=6 && lista.some(t=>Entradas.pendentes(t))) this.agendar();   // não foi: tenta de novo em 1 a 2 minutos
-    if(manual) toast(falhas.length? 'Falha ao sincronizar — '+falhas.join(' | ') : (lista.length>1? `${lista.length} turmas sincronizadas com o monitoramento.` : 'Dados enviados ao monitoramento.'));
+    if(manual) toast(falhas.length? 'Falha ao sincronizar — '+falhas.join(' | ') : (lista.length>1? `${lista.length} turmas sincronizadas com o Escola em Dia.` : 'Dados enviados ao Escola em Dia.'));
     // atualiza a tela, mas nunca enquanto o professor está digitando
     const foco=document.activeElement; const digitando = foco && /^(TEXTAREA|INPUT|SELECT)$/.test(foco.tagName);
     if((mudouAtual || App.rota==='turma') && !digitando && !$('#fundoModal')) App.render();
@@ -872,6 +895,8 @@ const Sync = {
 };
 
 /* ---------------- telas ---------------- */
+/* letra da presença como sai no diário impresso */
+const LT=v=>typeof LETRA!=='undefined'?LETRA[v]:v==='J'?'AJ':v;
 const App = {
   rota:'dia', dia:hojeDS(), mes:null, bimAtivo:1, subTurma:null, timer:null,
 
@@ -941,7 +966,7 @@ const App = {
   vInicio(){
     const outras = Object.values(DB.estado.turmas);
     return `<div class="boasvindas">
-      <p>EJA 3ª e 4ª etapa · Educação de Jovens e Adultos · SEMED Viseu/PA</p>
+      <p>EJA 3ª e 4ª etapa · Educação de Jovens e Adultos · SEMED Viseu/PA<br><b>Escola em Dia</b></p>
       <div class="card" style="text-align:left">
         <h2>Entrar na minha turma</h2>
         <p class="sub" style="margin-top:-4px">Digite o código da turma entregue pela gestão da escola (só as 6 letras e números) ou toque no link que a gestão enviou.</p>
@@ -970,7 +995,7 @@ const App = {
     if(c==='MANUAL'){ this.modalNovaTurma(); return; }   // turma só no aparelho: uso da SEMED, fora da tela inicial
     if(DB.estado.turmas[c]){ this.trocar(c); return; }
     const oc=Etapa.de(c); if(oc){ msg.innerHTML=`<div class="aviso info" style="margin-top:8px">Este código é do ${oc.nome}. Abrindo…</div>`; setTimeout(()=>Etapa.entrar(c), 600); return; }
-    if(!CONFIG.URL_CENTRAL){ msg.innerHTML='<div class="aviso" style="margin-top:8px">A central do monitoramento ainda não está ligada neste app. Para testar, use a turma de demonstração ou crie a turma manualmente.</div>'; return; }
+    if(!CONFIG.URL_CENTRAL){ msg.innerHTML='<div class="aviso" style="margin-top:8px">A central do Escola em Dia ainda não está ligada neste app. Para testar, use a turma de demonstração ou crie a turma manualmente.</div>'; return; }
     if(!Sync.online()){ msg.innerHTML='<div class="aviso erro" style="margin-top:8px">Para entrar pela primeira vez é preciso estar com internet.</div>'; return; }
     msg.innerHTML='<div class="aviso info" style="margin-top:8px">Buscando a turma…</div>';
     try{ const t = await Sync.baixarTurma(c); DB.estado.turmas[c]=t; DB.estado.atual=c; DB.salvar(); fecharModal(); this.mes=null; this.dia=hojeDS(); this.irPara('dia'); toast('Turma carregada.'); }
@@ -1025,7 +1050,7 @@ const App = {
       return html;
     }
     html += `<div class="resumo-dia"><div><b style="color:var(--pres)">${p}</b><small>Compareceram</small></div><div><b style="color:var(--aus)">${a}</b><small>Faltas</small></div><div><b style="color:#b7791f">${j}</b><small>Faltas justif.</small></div><div><b>${ativos-p-a-j}</b><small>Sem marcar</small></div></div></div>`;
-    if(gest) html += `<div class="aviso">A frequência do ${Regras.bimDe(t,d)}º bimestre foi corrigida pelo gestor no monitoramento depois do seu último lançamento, e lá está a dele. Vale sempre o último lançamento: se você marcar ou corrigir uma chamada deste bimestre aqui, a sua volta a valer.</div>`;
+    if(gest) html += `<div class="aviso">A frequência do ${Regras.bimDe(t,d)}º bimestre foi corrigida pelo gestor no Escola em Dia depois do seu último lançamento, e lá está a dele. Vale sempre o último lançamento: se você marcar ou corrigir uma chamada deste bimestre aqui, a sua volta a valer.</div>`;
     html += `<div class="card"><div class="linha" style="margin-bottom:6px"><h2 style="margin:0">${ef?'Chamada de Educação Física':'Chamada'}</h2><span class="esp"></span>
       <button class="btn peq" onclick="App.todosPresentes()">Todos C</button></div>`;
     if(App.nCH()>1) html += `<p class="sub" style="margin:-2px 0 8px;font-size:12px">Dia com ${App.nCH()} horas-aula: C, F e FJ marcam todas. Se o estudante faltou só a uma delas, toque na 1ª, 2ª… para marcar cada hora-aula (ex.: FCC).</p>`;
@@ -1072,6 +1097,27 @@ const App = {
   marcarSlot(id, i){ const t=DB.t, d=this.dia, n=this.nCH(); t.freq[d]=t.freq[d]||{}; const arr=expandeV(t.freq[d][id]||'P',n).map(c=>c||'P');
     arr[i]={P:'A',A:'J',J:'P'}[arr[i]]; t.freq[d][id]=juntaV(arr); t.ch=t.ch||{}; if(!t.ch[d]) t.ch[d]=String(n); DB.mudou(); this.render(); },
 
+  /* ---------- MÊS no celular: uma tira por estudante, com todos os dias letivos do mês ---------- */
+  estDia(t,x,d,F){ const v=F[d]?.[x.id]||''; if(!v) return Regras.ativo(x,d)?'':'X'; if(v.length<2) return v; const f=[...v].filter(c=>c==='A').length; return f===v.length?'A':f?'M':v.includes('J')?'J':'P'; },
+  diasMes(t){ const [a,m]=this.mes.split('-').map(Number), L=[]; for(let i=1;i<=diasNoMes(a,m);i++){ const d=ds(a,m,i); if(Regras.letivo(t,d)) L.push(d); } return L; },
+  tiraMes(t,al,linhas,F){
+    const D=this.diasMes(t); if(!D.length) return '<div class="fm"><p class="sub">Este mês não tem dia letivo no calendário.</p></div>';
+    const sem=d=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x.toDateString(); }, sep=i=>i&&sem(D[i])!==sem(D[i-1])?' s2':'';
+    const L={A:LT('A'),J:LT('J').slice(-1),M:LT('A')}, H=document.querySelector('header'), topo=H?H.offsetHeight+Math.min(0,parseFloat(getComputedStyle(H).top)||0):0;
+    return `<div class="fm" style="--n:${D.length}"><div class="dias" style="top:${topo}px">${D.map((d,i)=>`<button class="${sep(i).trim()}" onclick="App.dia='${d}';App.irPara('dia')" aria-label="Abrir a chamada do dia ${d.slice(8)}">${+d.slice(8)}</button>`).join('')}</div>`+
+      al.map((x,ix)=>{ const c=linhas[ix], p=Regras.pct(c), bx=p!==null&&p<CONFIG.MIN_FREQ;
+        return `<button class="al" onclick="App.verMes('${x.id}')"><span><b>${pad(x.ord)} ${esc(x.nome)}</b><small class="${bx?'baixo':''}">${p===null?'sem chamada':`${c.f} falta${c.f===1?'':'s'} · ${Math.round(p)}%`}</small></span><span class="tira">${D.map((d,i)=>{ const v=this.estDia(t,x,d,F); return `<i class="${v?'fq-'+v:''}${sep(i)}">${L[v]||''}</i>`; }).join('')}</span></button>`; }).join('')+
+      `<div class="legenda"><span><i class="fq-P"></i>presente</span><span><i class="fq-A"></i>${LT('A')} falta</span><span><i class="fq-J"></i>${LT('J').slice(-1)} falta justificada (conta como presença)</span><span><i class="fq-M"></i>faltou parte das aulas do dia</span><span><i style="border:1px solid #c5ccc1"></i>sem chamada</span></div><p class="sub" style="font-size:12.5px;margin:8px 0 0">Toque no estudante para ver o mês dele em tamanho grande, ou no número do dia para abrir a chamada.</p></div>`;
+  },
+  verMes(id){ const t=DB.t, x=t.alunos.find(o=>o.id===id); if(!x) return; const F=this.F?this.F(t):t.freq, [a,m]=this.mes.split('-').map(Number), D=this.diasMes(t), c=Regras.contMes(t,x,a,m,F), p=Regras.pct(c);
+    const sab=D.some(d=>new Date(d+'T12:00:00').getDay()===6), dom=D.some(d=>new Date(d+'T12:00:00').getDay()===0), W=[1,2,3,4,5].concat(sab||dom?[6]:[],dom?[0]:[]), N={0:'Dom',1:'Seg',2:'Ter',3:'Qua',4:'Qui',5:'Sex',6:'Sáb'};
+    let h='', pri=true; for(let i=1;i<=diasNoMes(a,m);i++){ const d=ds(a,m,i), w=new Date(d+'T12:00:00').getDay(), k=W.indexOf(w); if(k<0) continue; const est=pri?` style="grid-column:${k+1}"`:''; pri=false;
+      if(!D.includes(d)){ h+=`<i${est} title="${esc(Regras.motivoNaoLetivo(t,d)||'')}">${i}</i>`; continue; } const v=this.estDia(t,x,d,F), bruto=F[d]?.[x.id]||'';
+      h+=`<button class="${v?'fq-'+v:''}"${est} onclick="fecharModal();App.dia='${d}';App.irPara('dia')"><b>${i}</b>${v&&v!=='X'?[...bruto].map(LT).join(' '):''}</button>`; }
+    modal(`<h2>${esc(x.nome)}</h2><p class="sub" style="margin:-6px 0 0">${MESES[m-1]} · ${p===null?'sem chamada neste mês':`${c.p} presença${c.p===1?'':'s'}, ${c.f} falta${c.f===1?'':'s'} em horas-aula · <b>${String(p).replace('.',',')}%</b>`}</p>
+      <div class="cal" style="grid-template-columns:repeat(${W.length},1fr)">${W.map(w=>`<small>${N[w]}</small>`).join('')}${h}</div><p class="sub" style="font-size:12.5px">Toque no dia para abrir a chamada. Em cinza, dia não letivo.</p>
+      <div class="linha"><span class="esp"></span><button class="btn pri" onclick="fecharModal()">Fechar</button></div>`); },
+
   /* ---------- MÊS: grade de frequência ---------- */
   vMes(t){
     const meses = Regras.mesesLetivos(t);
@@ -1082,11 +1128,11 @@ const App = {
     const pctMes = Regras.pct({p:somaP,f:somaF});
     const fimAte = this.mes+'-'+pad(n);
     const alertas = al.map(x=>({x, c:Regras.contPeriodo(t,x,t.cal.inicio,fimAte,F)})).filter(o=>{ const p=Regras.pct(o.c); return p!==null && p<CONFIG.MIN_FREQ; });
-    let h = `<div class="seg">${meses.map(([aa,mm])=>{const k=ds(aa,mm,1).slice(0,7);return `<button class="${k===this.mes?'on':''}" onclick="App.mes='${k}';App.render()">${MESES[mm-1].slice(0,3)}</button>`;}).join('')}</div>`;
+    let h = `<div class="seg meses">${meses.map(([aa,mm])=>{const k=ds(aa,mm,1).slice(0,7);return `<button class="${k===this.mes?'on':''}" onclick="App.mes='${k}';App.render()">${MESES[mm-1].slice(0,3)}</button>`;}).join('')}</div>`;
     h += `<div class="kpis"><div class="kpi"><small>Horas-aula dadas</small><b>${au.dadas}</b></div><div class="kpi"><small>Dias com aula</small><b>${au.dias}</b></div>
       <div class="kpi"><small>Frequência do mês</small><b>${pctMes===null?'—':pctMes.toString().replace('.',',')+'%'}</b></div><div class="kpi"><small>Abaixo de ${CONFIG.MIN_FREQ}% no ano</small><b style="color:${alertas.length?'var(--aus)':'inherit'}">${alertas.length}</b></div></div>`;
-    if(gest) h += `<div class="aviso">Parte deste mês está num bimestre corrigido pelo gestor no monitoramento depois do seu último lançamento. Vale sempre o último lançamento: se você corrigir uma chamada aqui, a sua volta a valer.</div>`;
-    h += `<div class="card" style="padding:10px"><div class="tab-wrap"><table class="grade"><thead><tr><th class="nome">Estudante</th>`;
+    if(gest) h += `<div class="aviso">Parte deste mês está num bimestre corrigido pelo gestor no Escola em Dia depois do seu último lançamento. Vale sempre o último lançamento: se você corrigir uma chamada aqui, a sua volta a valer.</div>`;
+    h += `<div class="card" style="padding:10px">${this.tiraMes(t,al,linhas,F)}<div class="so-pc"><div class="tab-wrap"><table class="grade"><thead><tr><th class="nome">Estudante</th>`;
     for(let i=1;i<=n;i++){ const d=ds(a,m,i), nl=!Regras.letivo(t,d); h+=`<th class="${nl?'nl':''}" title="${esc(Regras.motivoNaoLetivo(t,d)||'')}">${pad(i)}</th>`; }
     h += `<th title="presenças em horas-aula">P</th><th title="faltas em horas-aula">F</th><th>%</th></tr></thead><tbody>`;
     al.forEach((x,ix)=>{
@@ -1096,7 +1142,7 @@ const App = {
       const c=linhas[ix], p=Regras.pct(c);
       h += `<td class="tot">${c.p}</td><td class="tot">${c.f}</td><td class="tot ${p!==null&&p<CONFIG.MIN_FREQ?'baixo':''}">${p===null?'':Math.round(p)}</td></tr>`;
     });
-    h += `</tbody></table></div><div class="legenda"><span><i style="background:var(--pres)"></i>C compareceu</span><span><i style="background:var(--aus)"></i>F falta</span><span><i style="background:#b7791f"></i>FJ falta justificada (conta como presença)</span><span><i style="background:#eef0ec"></i>não letivo</span><span>Toque num dia para abrir a chamada</span></div></div>`;
+    h += `</tbody></table></div><div class="legenda"><span><i style="background:var(--pres)"></i>C compareceu</span><span><i style="background:var(--aus)"></i>F falta</span><span><i style="background:#b7791f"></i>FJ falta justificada (conta como presença)</span><span><i style="background:#eef0ec"></i>não letivo</span><span>Toque num dia para abrir a chamada</span></div></div></div>`;
     if(alertas.length) h += `<div class="card"><h2>Atenção à frequência (acumulado do ano)</h2><ul class="itens">${alertas.map(o=>`<li><span class="esp">${esc(o.x.nome)}</span><span class="tag red">${String(Regras.pct(o.c)).replace('.',',')}%</span></li>`).join('')}</ul>
       <p class="sub" style="font-size:12px;margin:8px 0 0">A frequência mínima é ${CONFIG.MIN_FREQ}% das horas-aula, no conjunto dos componentes (aqui aparece só a deste componente).</p></div>`;
     h += this.vBimFreq(t);
@@ -1109,10 +1155,10 @@ const App = {
     const cols=t.bim.map((B,i)=>({i:i+1,B,ate: B.fim<hoje?B.fim:hoje})).filter(o=>o.B && o.B.ini<=hoje);
     if(!cols.length) return '';
     return `<div class="card" style="padding:10px"><h2 style="margin:4px 6px 4px">Frequência por bimestre</h2>
-      <p class="sub" style="font-size:12px;margin:0 6px 8px">Horas-aula de ${esc(nomeComp(t))} somadas pelas datas de cada bimestre (${cols.map(o=>`${o.i}º: ${fmtBR(o.B.ini)} a ${fmtBR(o.B.fim)}`).join(' · ')}). É esta conta que vai para o monitoramento, somada à dos outros componentes.</p>
-      <div class="tab-wrap"><table class="grade bimf"><thead><tr><th class="nome">Estudante</th>${cols.map(o=>`<th colspan="3">${o.i}º bim</th>`).join('')}</tr>
-      <tr><th class="nome"></th>${cols.map(()=>'<th>P</th><th>F</th><th>%</th>').join('')}</tr></thead><tbody>${al.map(x=>`<tr><td class="nome" title="${esc(x.nome)}">${pad(x.ord)} ${esc(x.nome)}</td>${cols.map(o=>{ const c=Regras.contPeriodo(t,x,o.B.ini,o.ate,t.freq), q=Regras.pct(c);
-        return `<td class="tot">${c.p||c.f?c.p:''}</td><td class="tot">${c.p||c.f?c.f:''}</td><td class="tot ${q!==null&&q<CONFIG.MIN_FREQ?'baixo':''}">${q===null?'':Math.round(q)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+      <p class="sub" style="font-size:12px;margin:0 6px 8px">Horas-aula de ${esc(nomeComp(t))} somadas pelas datas de cada bimestre (${cols.map(o=>`${o.i}º: ${fmtBR(o.B.ini)} a ${fmtBR(o.B.fim)}`).join(' · ')}). É esta conta que vai para o Escola em Dia, somada à dos outros componentes.</p>
+      <div class="tab-wrap"><table class="grade bimf"><thead><tr><th class="nome">Estudante</th>${cols.map(o=>`<th colspan="3" class="pp">${o.i}º bim</th><th colspan="2" class="so-cel">${o.i}º bim</th>`).join('')}</tr>
+      <tr><th class="nome"></th>${cols.map(()=>'<th class="pp">P</th><th>F</th><th>%</th>').join('')}</tr></thead><tbody>${al.map(x=>`<tr><td class="nome" title="${esc(x.nome)}">${pad(x.ord)} ${esc(x.nome)}</td>${cols.map(o=>{ const c=Regras.contPeriodo(t,x,o.B.ini,o.ate,t.freq), q=Regras.pct(c);
+        return `<td class="tot pp">${c.p||c.f?c.p:''}</td><td class="tot">${c.p||c.f?c.f:''}</td><td class="tot ${q!==null&&q<CONFIG.MIN_FREQ?'baixo':''}">${q===null?'':Math.round(q)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>`;
   },
   salvarObsMes(v){ const t=DB.t, O=this.ef(t)?(t.obsMesEF=t.obsMesEF||{}):t.obsMes; if(v.trim()) O[this.mes]=v; else delete O[this.mes]; clearTimeout(this.timer); this.timer=setTimeout(()=>DB.mudou(),500); },
 
@@ -1125,7 +1171,7 @@ const App = {
     if(modo==='r1'||modo==='r2') return h + this.vRec(t, +modo[1], c);
     const b=+modo[1];
     const gest=(t.sync.gestorNotas||[]).includes('b'+b+'|'+c.k);
-    if(gest) h+=`<div class="aviso">A nota de ${c.n} do ${b}º bimestre foi corrigida pelo gestor no monitoramento para algum estudante depois do seu último lançamento, e lá está a dele. Vale sempre o último lançamento: se você alterar a nota aqui, a sua volta a valer.</div>`;
+    if(gest) h+=`<div class="aviso">A nota de ${c.n} do ${b}º bimestre foi corrigida pelo gestor no Escola em Dia para algum estudante depois do seu último lançamento, e lá está a dele. Vale sempre o último lançamento: se você alterar a nota aqui, a sua volta a valer.</div>`;
     const al=Regras.ordenados(t).filter(x=>!(x.sit && x.sitData && t.bim[b-1] && x.sitData<t.bim[b-1].ini));
     const nb=((t.nt||{})[b]||{})[c.k]||{};
     const feitos=al.filter(x=>nb[x.id]).length;
@@ -1136,7 +1182,7 @@ const App = {
         return `<tr><td class="nome" title="${esc(x.nome)}">${pad(x.ord)} ${esc(x.nome)}</td>
           ${v.map((q,i)=>`<td><input class="nota" inputmode="decimal" value="${fmtNota(q)}" onchange="App.salvarNota(${b},'${c.k}','${x.id}',${i},this)"></td>`).join('')}
           <td class="tot ${tot!=null&&tot<5?'baixo':''}" id="tot_${x.id}">${fmtNota(tot)}</td></tr>`; }).join('')}</tbody></table></div>
-      <p class="sub" style="font-size:12px;margin:8px 0 0">O resultado acumulado vai para o monitoramento como a ${b}ª avaliação de ${c.n}.</p></div>`;
+      <p class="sub" style="font-size:12px;margin:8px 0 0">O resultado acumulado vai para o Escola em Dia como a ${b}ª avaliação de ${c.n}.</p></div>`;
     return h;
   },
   salvarNota(b, ck, id, qual, el){
@@ -1157,7 +1203,7 @@ const App = {
     const al=Regras.ordenados(t), rc=(((t.rc||{})[r])||{})[c.k]||{}, rf=((t.rf||{})[r])||{}, dias=Object.keys(rf).sort();
     const gest=(t.sync.gestorNotas||[]).includes('r'+r+'|'+c.k);
     let h='';
-    if(gest) h+=`<div class="aviso">Alguma nota da ${r}ª recuperação foi corrigida pelo gestor no monitoramento depois do seu último lançamento. Vale sempre o último lançamento: se você alterar aqui, a sua volta a valer.</div>`;
+    if(gest) h+=`<div class="aviso">Alguma nota da ${r}ª recuperação foi corrigida pelo gestor no Escola em Dia depois do seu último lançamento. Vale sempre o último lançamento: se você alterar aqui, a sua volta a valer.</div>`;
     h+=`<div class="card"><h2>${r}ª Recuperação de estudos · ${c.n}</h2>
       <p class="sub" style="margin:-4px 0 10px">${r===1?'No 1º semestre todos os estudantes podem frequentar as aulas de recuperação.':'No 2º semestre, para quem não alcançou média anual 5,0 (até quatro componentes).'} A nota (média geral) entra no lugar da menor nota do semestre, se for maior.</p>
       <div class="linha" style="align-items:flex-end;flex-wrap:wrap"><label class="campo" style="margin:0"><span>Aula de recuperação em</span><input type="date" id="recDia" value="${this.dia}" min="${t.cal.inicio}" max="${t.cal.fim}"></label>
@@ -1242,9 +1288,9 @@ const App = {
       <div class="grade2"><label class="campo"><span>Etapa de estudo</span><select ${t.modo==='central'?'disabled':''} onchange="App.setT('grupo',this.value)"><option value=""></option>${[...new Set([...CONFIG.GRUPOS, t.grupo].filter(Boolean))].map(g=>`<option ${g===t.grupo?'selected':''}>${g}</option>`).join('')}</select></label>
       <label class="campo"><span>Turma</span><input type="text" value="${esc(t.turma)}" ${t.modo==='central'?'disabled':''} onchange="App.setT('turma',this.value)"></label></div>
       <label class="campo"><span>Turno</span><select ${t.modo==='central'?'disabled':''} onchange="App.setT('turno',this.value)"><option value=""></option>${CONFIG.TURNOS.map(g=>`<option ${g===t.turno?'selected':''}>${g}</option>`).join('')}</select></label>
-      ${t.modo==='central'?'<p class="sub" style="font-size:12px;margin:0">Escola, ano de estudo, turma, turno e estudantes vêm do monitoramento (só o gestor altera), e também o INEP e o(a) diretor(a), quando cadastrados. O que estiver aberto você completa aqui.</p>':''}</div>`;
+      ${t.modo==='central'?'<p class="sub" style="font-size:12px;margin:0">Escola, ano de estudo, turma, turno e estudantes vêm do Escola em Dia (só o gestor altera), e também o INEP e o(a) diretor(a), quando cadastrados. O que estiver aberto você completa aqui.</p>':''}</div>`;
     h += `<div class="card" id="sec-criancas"><div class="linha"><h2 style="margin:0">Estudantes (${al.length})</h2><span class="esp"></span>${t.modo==='central'?'':'<button class="btn peq pri" onclick="App.modalAluno()">+ Adicionar</button>'}</div>
-      ${t.modo==='central'?'<p class="sub" style="font-size:12px;margin:6px 0 0">A lista vem do monitoramento. Para incluir, transferir ou corrigir o nome de um estudante, fale com a gestão da escola.</p>':''}
+      ${t.modo==='central'?'<p class="sub" style="font-size:12px;margin:6px 0 0">A lista vem do Escola em Dia. Para incluir, transferir ou corrigir o nome de um estudante, fale com a gestão da escola.</p>':''}
       <ul class="itens">${al.map(x=>`<li><span class="ord" style="width:24px;font-weight:700;color:var(--suave)">${pad(x.ord)}</span><div class="esp"><b style="font-weight:600">${esc(x.nome)}</b><br><small class="sub">${x.ano?x.ano+'º ano · ':''}${x.nasc?fmtBR(x.nasc):'sem data de nascimento'}${x.sit?` · <span class="tag ${x.sit==='T'?'ama':'red'}">${SIT[x.sit]} ${fmtBR(x.sitData)}</span>`:''}</small></div><button class="btn peq" onclick="App.modalAluno('${x.id}')">Editar</button></li>`).join('')}</ul>
       <label class="campo" style="margin-top:10px"><span>Observação da lista</span><textarea rows="2" onchange="App.setT('obsLista',this.value)">${esc(t.obsLista)}</textarea></label></div>`;
     const nl = Object.keys(t.cal.naoLetivos).sort(), ex=Object.keys(t.cal.extras).sort();
@@ -1259,14 +1305,14 @@ const App = {
       <div class="grade2" style="margin-top:10px;align-items:end"><label class="campo"><span>Data</span><input type="date" id="nlData"></label><label class="campo"><span>Motivo</span><input type="text" id="nlMotivo" placeholder="Ex.: Recesso escolar"></label></div>
       <div class="linha"><label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="nlAte"> até</label><input type="date" id="nlFim" style="max-width:180px"><span class="esp"></span><button class="btn peq pri" onclick="App.addNL()">Adicionar</button></div></div>`;
     const ult = t.sync.ultima ? new Date(t.sync.ultima).toLocaleString('pt-BR') : 'nunca';
-    h += `<div class="card" id="sec-sync"><h2>Monitoramento e backup</h2>`;
+    h += `<div class="card" id="sec-sync"><h2>Escola em Dia e backup</h2>`;
     if(t.modo==='central') h += `<p class="sub">Código da turma: <b>${esc(t.codigo)}</b><br>Última sincronização: ${ult}${Entradas.pendentes(t)?' · <span class="tag ama">'+Entradas.pendentes(t)+' alteração(ões) a enviar</span>':''}${t.sync.erro?`<br><span style="color:var(--aus)">Último erro: ${esc(t.sync.erro)}</span>`:''}</p>
       <button class="btn pri" onclick="Sync.enviar(true)">Sincronizar agora</button>
       <p class="sub" style="font-size:12px;margin:8px 0 0">Pode usar esta turma no celular e no computador ao mesmo tempo: entre com o mesmo código nos dois. O app sincroniza sozinho quando há internet.</p>`;
-    else h += `<p class="sub">${t.modo==='demo'?'Turma de demonstração: nada é enviado ao monitoramento.':'Turma criada manualmente: os dados ficam só neste aparelho. Faça backups com frequência.'}</p>`;
+    else h += `<p class="sub">${t.modo==='demo'?'Turma de demonstração: nada é enviado ao Escola em Dia.':'Turma criada manualmente: os dados ficam só neste aparelho. Faça backups com frequência.'}</p>`;
     h += `<h3>Backup</h3><p class="sub" style="margin-top:-4px">Gera um arquivo com todo o diário desta turma, para guardar ou passar para outro aparelho.</p>
       <div class="linha"><button class="btn" onclick="App.exportar()">Baixar backup</button><button class="btn" onclick="App.importar()">Restaurar backup</button></div></div>`;
-    h += `<div class="card"><h2>Este diário</h2><p class="sub" style="margin-top:-4px">Este código é do componente <b>${esc(nomeComp(t))}</b> nesta turma. Cada componente tem o seu código: os outros professores da turma lançam a parte deles e a frequência do estudante no monitoramento é a soma das horas-aula de todos.</p>
+    h += `<div class="card"><h2>Este diário</h2><p class="sub" style="margin-top:-4px">Este código é do componente <b>${esc(nomeComp(t))}</b> nesta turma. Cada componente tem o seu código: os outros professores da turma lançam a parte deles e a frequência do estudante no Escola em Dia é a soma das horas-aula de todos.</p>
       ${t.modo==='demo'?`<div class="linha">${COMP.map(c=>`<button class="btn peq ${c.k===t.comp?'pri':''}" onclick="App.trocarCompDemo('${c.k}')">${c.a}</button>`).join('')}</div><p class="sub" style="font-size:12px;margin:6px 0 0">Na demonstração dá para ver como fica cada componente.</p>`:''}</div>`;
     h += `<div class="card"><h2>Aparelho</h2><div class="linha"><button class="btn" onclick="App.modalTurmas()">Trocar / adicionar turma</button><span class="esp"></span><button class="btn perigo" onclick="App.apagarTurma()">Remover turma deste aparelho</button></div>
       ${Instalar.botao()}
@@ -1290,7 +1336,7 @@ const App = {
     const t=DB.t, x = id? t.alunos.find(a=>a.id===id) : {nome:'',nasc:'',sit:'',sitData:'',entrada:''};
     const bloq = t.modo==='central', sitGestor = bloq && !!x.sit && !x.sitProf;
     modal(`<h2>${id?'Editar estudante':'Adicionar estudante'}</h2>
-      ${bloq?`<div class="aviso info">O nome vem do monitoramento (só o gestor altera). Se o estudante sair da turma, informe aqui a situação e a data: ela vai para o monitoramento. Vale sempre o último lançamento, seu ou do gestor.</div>`:''}${(t.sync.gestorSit||[]).includes(x.id)?'<div class="aviso">O gestor lançou outra situação para este estudante no monitoramento depois de você. Vale sempre o último lançamento: se você alterar aqui, a sua volta a valer.</div>':''}
+      ${bloq?`<div class="aviso info">O nome vem do Escola em Dia (só o gestor altera). Se o estudante sair da turma, informe aqui a situação e a data: ela vai para o Escola em Dia. Vale sempre o último lançamento, seu ou do gestor.</div>`:''}${(t.sync.gestorSit||[]).includes(x.id)?'<div class="aviso">O gestor lançou outra situação para este estudante no Escola em Dia depois de você. Vale sempre o último lançamento: se você alterar aqui, a sua volta a valer.</div>':''}
       <label class="campo"><span>Nome completo</span><input type="text" id="mNome" value="${esc(x.nome)}" ${bloq?'disabled':''}></label>
       <label class="campo"><span>Etapa de estudo</span><select id="mAno" ${bloq?'disabled':''}><option value=""></option>${[13,14].map(n=>`<option value="${n}" ${+x.ano===n?'selected':''}>${n-10}ª etapa</option>`).join('')}</select></label>
       <div class="grade2"><label class="campo"><span>Data de nascimento</span><input type="date" id="mNasc" value="${x.nasc||''}"></label>
@@ -1317,7 +1363,7 @@ const App = {
   remAluno(id){ if(!confirm('Excluir este estudante e as presenças dele?')) return; const t=DB.t; t.alunos=t.alunos.filter(a=>a.id!==id); t.alunos.sort((a,b)=>a.ord-b.ord).forEach((a,i)=>a.ord=i+1); for(const d in t.freq) delete t.freq[d][id]; DB.mudou(); fecharModal(); this.render(); },
 
   modalNovaTurma(){
-    modal(`<h2>Criar turma manualmente</h2><p class="sub" style="margin-top:-6px">Use quando a turma ainda não tem código no monitoramento. Os dados ficam só neste aparelho.</p>
+    modal(`<h2>Criar turma manualmente</h2><p class="sub" style="margin-top:-6px">Use quando a turma ainda não tem código no Escola em Dia. Os dados ficam só neste aparelho.</p>
       <label class="campo"><span>Escola</span><input type="text" id="nEsc"></label>
       <div class="grade2"><label class="campo"><span>INEP</span><input type="text" id="nInep" inputmode="numeric"></label><label class="campo"><span>Ano letivo</span><input type="number" id="nAno" value="${new Date().getFullYear()+ (new Date().getMonth()>=10?1:0)}"></label></div>
       <label class="campo"><span>Professor(a)</span><input type="text" id="nProf"></label>
