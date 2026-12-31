@@ -494,7 +494,7 @@ table.e-res{flex:1;border-collapse:collapse;table-layout:fixed}
    do Monitoramento quando há internet.
    ===================================================================== */
 const CONFIG = {
-  VERSAO: '1.5.0',
+  VERSAO: '1.6.0',
   // URL /exec da central (Apps Script). Vazio = central ainda não ligada (modo teste).
   URL_CENTRAL: 'https://script.google.com/macros/s/AKfycbwWKGQA3d97Cjx8nGysDag8VgatVOI5wv9RW7K3mxKoeiEboEWoJEZEMzocmrs3el6V/exec',
   GRUPOS: ['3ª Etapa','4ª Etapa','3ª e 4ª Etapa'],
@@ -670,6 +670,7 @@ const Regras = {
     if(d < t.cal.inicio) return 'Antes do início do ano letivo';
     if(d > t.cal.fim) return 'Após o fim do ano letivo';
     if(t.cal.naoLetivos[d]) return t.cal.naoLetivos[d];
+    if(t.cal.letivosRede && t.cal.letivosRede[d]) return null;   // sábado letivo do calendário da SEMED
     if(t.cal.naoLetivosRede && t.cal.naoLetivosRede[d]) return t.cal.naoLetivosRede[d];
     const f = this.feriadosDe(Number(d.slice(0,4)))[d]; if(f) return 'Feriado: '+f;
     const w = parse(d).getDay(); if(w===0) return 'Domingo'; if(w===6) return 'Sábado';
@@ -859,7 +860,7 @@ const Sync = {
   },
   aplicarRede(t, j){ // calendário e bimestres definidos pela SEMED (aba DIARIO_CALENDARIO)
     EscolaOf.preenche(t, j);
-    if(j.cal){ if(j.cal.inicio) t.cal.inicio=j.cal.inicio; if(j.cal.fim) t.cal.fim=j.cal.fim; t.cal.naoLetivosRede = j.cal.naoLetivosRede || {}; }
+    if(j.cal){ if(j.cal.inicio) t.cal.inicio=j.cal.inicio; if(j.cal.fim) t.cal.fim=j.cal.fim; t.cal.naoLetivosRede = j.cal.naoLetivosRede || {}; t.cal.letivosRede = j.cal.letivosRede || {}; }
     if(Array.isArray(j.bim) && j.bim.length===4) t.bim = j.bim;
   },
   mesclarAlunos(t, lista){ // a lista oficial vem da central (gestor prevalece)
@@ -1299,6 +1300,7 @@ const App = {
       <label class="campo"><span>Fim das aulas</span><input type="date" value="${t.cal.fim}" ${t.modo==='central'?'disabled ':''}onchange="App.setCal('fim',this.value)"></label></div>
       ${t.modo==='central'?'<p class="sub" style="font-size:12px;margin:0 0 8px">Datas definidas pela SEMED para toda a rede.</p>':''}<h3>Bimestres</h3>${t.bim.map((b,i)=>`<div class="grade2"><label class="campo"><span>${i+1}º início</span><input type="date" value="${b.ini}" ${t.modo==='central'?'disabled ':''}onchange="App.setBim(${i},'ini',this.value)"></label><label class="campo"><span>${i+1}º fim</span><input type="date" value="${b.fim}" ${t.modo==='central'?'disabled ':''}onchange="App.setBim(${i},'fim',this.value)"></label></div>`).join('')}
       ${t.cal.naoLetivosRede && Object.keys(t.cal.naoLetivosRede).length ? `<p class="sub" style="font-size:12px">Calendário da SEMED: ${Object.keys(t.cal.naoLetivosRede).length} dia(s) sem aula já definidos pela rede.</p>`:''}
+      ${t.cal.letivosRede && Object.keys(t.cal.letivosRede).length ? `<p class="sub" style="font-size:12px">Sábados e outros dias com aula, definidos pela SEMED: ${Object.keys(t.cal.letivosRede).sort().map(d=>fmtBR(d).slice(0,5)).join(', ')}.</p>`:''}
       <h3>Dias sem aula (além de sábados, domingos e feriados nacionais/estaduais)</h3>
       <ul class="itens">${nl.map(d=>`<li><span class="esp">${fmtBR(d)} — ${esc(t.cal.naoLetivos[d])}</span><button class="btn peq perigo" onclick="App.remNL('${d}')">Remover</button></li>`).join('') || '<li class="sub">Nenhum. Inclua feriados municipais, recesso, planejamento etc.</li>'}</ul>
       ${ex.length?`<h3>Dias letivos extras</h3><ul class="itens">${ex.map(d=>`<li><span class="esp">${fmtBR(d)} (${SEMANA[parse(d).getDay()]})</span><button class="btn peq perigo" onclick="App.remEx('${d}')">Remover</button></li>`).join('')}</ul>`:''}
