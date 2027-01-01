@@ -24,3 +24,4 @@ Arquivos: index.html, sw.js, manifest.webmanifest, LEIA-ME.md, paginas/ (capa, p
 - 1.3.0: topo no mesmo desenho dos outros sistemas da SEMED. No celular, a parte do logo sobe ao rolar e o nome da turma fica preso. Não desfazer.
 - 1.4.0: revisão geral. Data ou hora errada do aparelho não faz perder lançamento; o diário ocupa cerca de um quarto do espaço no aparelho; duas janelas abertas não apagam uma o que a outra fez; quando a central está ocupada, avisa e tenta de novo sozinho. Não desfazer.
 - 1.5.0: no celular, a frequência do mês cabe na largura da tela (uma tira por estudante, `tiraMes`; toque no estudante abre o mês dele, `verMes`); no computador continua a grade. Os botões de mês, componente e bimestre quebram a linha em vez de rolar. O Monitoramento passou a se chamar Escola em Dia. A folha impressa não mudou. Não desfazer.
+- 1.7.0: nota e média sem arredondar (decisão do Robson, 31/12/2026). 5,0 ou mais aprova; 4,95 continua 4,95 e reprova. Não desfazer.
