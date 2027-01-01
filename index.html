@@ -494,7 +494,7 @@ table.e-res{flex:1;border-collapse:collapse;table-layout:fixed}
    do Monitoramento quando há internet.
    ===================================================================== */
 const CONFIG = {
-  VERSAO: '1.7.1',
+  VERSAO: '1.7.2',
   // URL /exec da central (Apps Script). Vazio = central ainda não ligada (modo teste).
   URL_CENTRAL: 'https://script.google.com/macros/s/AKfycbwWKGQA3d97Cjx8nGysDag8VgatVOI5wv9RW7K3mxKoeiEboEWoJEZEMzocmrs3el6V/exec',
   GRUPOS: ['3ª Etapa','4ª Etapa','3ª e 4ª Etapa'],
@@ -1631,6 +1631,7 @@ const Print = {
   },
   async imprimir(){
     const t=DB.t, box=$('#impressao'); box.innerHTML=this.montar(t, App.selImp);
+    box.querySelectorAll('.s-rec td.n').forEach(c=>{ const k=c.textContent.length; if(k>36) c.style.fontSize=(9.5*36/k).toFixed(1)+'pt'; });   // nome comprido: letra menor, sem cortar
     const imgs=[...box.querySelectorAll('img')];
     await Promise.all(imgs.map(im=>im.complete? null : new Promise(r=>{ im.onload=im.onerror=r; })));
     if(imgs.some(im=>!im.naturalWidth)) toast('Algumas páginas fixas do diário não carregaram. Abra o app uma vez com internet e tente de novo.');
